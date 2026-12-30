@@ -4,14 +4,14 @@
 <script>
 (()=>{'use strict';const status=document.getElementById('status'),retry=document.getElementById('retry'),direct=document.getElementById('direct');const raw='https://raw.githubusercontent.com/Hackemi/KemiFlow/main/estado.json';let busy=false,retryTimer=0,retryCount=0,connected=false;
 function retryLater(){clearTimeout(retryTimer);if(connected)return;retryTimer=setTimeout(start,retryCount++<10?30000:60000)}
-const room=new URLSearchParams(location.hash.slice(1)).get('sala')==='1';const code=new URLSearchParams(location.hash.slice(1)).get('codigo');const invite=code&&/^[A-Za-z0-9_-]{20,128}$/.test(code)?code:null;
+const room=new URLSearchParams(location.hash.slice(1)).get('sala')==='1';const roomJoin=new URLSearchParams(location.hash.slice(1)).get('unirse')==='1';const code=new URLSearchParams(location.hash.slice(1)).get('codigo');const invite=code&&/^[A-Za-z0-9_-]{20,128}$/.test(code)?code:null;
 if(location.hash)history.replaceState(null,'',location.pathname);
 function validUrl(x){try{const u=new URL(x);if(u.protocol==='https:'&&/^[a-z0-9-]+\.trycloudflare\.com$/.test(u.hostname)&&u.port===''&&u.username===''&&u.password===''&&u.pathname==='/'&&!u.search&&!u.hash)return u.origin;}catch{}return null}
 async function timed(url,opts={}){const a=new AbortController();const t=setTimeout(()=>a.abort(),6000);try{return await fetch(url,{cache:'no-store',credentials:'omit',...opts,signal:a.signal})}finally{clearTimeout(t)}}
 async function readState(url,api=false){try{const r=await timed(url);if(!r.ok)return null;let d=await r.json();if(api){if(d.encoding!=='base64'||typeof d.content!=='string')return null;d=JSON.parse(atob(d.content.replace(/\s+/g,'')))}if(!d||typeof d.online!=='boolean'||!Number.isFinite(d.updated_at)||d.updated_at<0||(d.online&&!validUrl(d.url)))return null;return d}catch{return null}}
 async function state(){const t='t='+Date.now();const states=await Promise.all([readState('https://api.github.com/repos/Hackemi/KemiFlow/contents/estado.json?ref=main&'+t,true),readState('./estado.json?'+t),readState(raw+'?'+t)]);const newest=states.filter(Boolean).sort((a,b)=>b.updated_at-a.updated_at)[0];if(newest)return newest;throw Error('No se pudo consultar el enlace.')}
 async function start(){if(busy||connected)return;clearTimeout(retryTimer);busy=true;retry.hidden=true;direct.hidden=true;status.textContent='Buscando el servidor…';try{const d=await state();const origin=d.online===true?validUrl(d.url):null;if(!origin){status.textContent='KemiFlow todavía no tiene un enlace público confirmado. Si acabas de encender el X6, Cloudflare puede tardar unos minutos. Volveremos a comprobarlo automáticamente.';retry.hidden=false;return}
-const target=origin+(invite?'/registro.html#codigo='+encodeURIComponent(invite):room?'/sala.html':'/');
+const target=origin+(invite?'/registro.html#codigo='+encodeURIComponent(invite):room?('/sala.html'+(roomJoin?'?unirse=1':'')):'/');
 direct.href=target;
 try{const r=await timed(origin+'/api/salud-publica');const s=await r.json();if(!r.ok||s.servicio!=='kemiflow'||s.ok!==true)throw Error();status.textContent='Servidor listo. Entrando a KemiFlow…';connected=true;location.replace(target)}
 catch{status.textContent='El enlace todavía no responde. Volveremos a comprobarlo automáticamente.';direct.hidden=false;retry.hidden=false}
